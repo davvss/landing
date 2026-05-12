@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>David Sáez · Editor de vídeo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0E0E0E;
+    --bg-soft: #161616;
+    --fg: #EDEAE2;
+    --fg-dim: #8A8680;
+    --fg-mute: #4A4640;
+    --accent: #E8D8B0;
+    --line: #232323;
+    --serif: 'Fraunces', Georgia, serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--serif);
+    font-weight: 300;
+    line-height: 1.5;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Grain texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+  }
+
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 2rem;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Navigation */
+  nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    padding: 1.75rem 0;
+    backdrop-filter: blur(10px);
+    background: rgba(14, 14, 14, 0.7);
+    border-bottom: 1px solid var(--line);
+  }
+
+  nav .nav-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .nav-logo {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--fg);
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 2.5rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+    text-decoration: none;
+    transition: color 0.3s ease;
+  }
+
+  .nav-links a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 640px) {
+    .nav-links {
+      display: none;
+    }
+  }
+
+  /* Hero */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 8rem 0 6rem;
+    position: relative;
+  }
+
+  .hero-meta {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+    margin-bottom: 2.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    animation: fadeUp 0.8s ease-out;
+  }
+
+  .hero-meta::before {
+    content: '';
+    width: 2rem;
+    height: 1px;
+    background: var(--fg-mute);
+  }
+
+  .hero h1 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(2.75rem, 8vw, 6.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    margin-bottom: 2.5rem;
+    max-width: 18ch;
+    animation: fadeUp 0.9s ease-out 0.1s both;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--accent);
+  }
+
+  .hero .subtitle {
+    font-size: clamp(1.1rem, 1.5vw, 1.35rem);
+    line-height: 1.5;
+    color: var(--fg-dim);
+    max-width: 50ch;
+    margin-bottom: 3.5rem;
+    font-weight: 300;
+    animation: fadeUp 0.9s ease-out 0.2s both;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    animation: fadeUp 0.9s ease-out 0.3s both;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.75rem;
+    background: var(--fg);
+    color: var(--bg);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    border: 1px solid var(--fg);
+  }
+
+  .btn-primary:hover {
+    background: transparent;
+    color: var(--fg);
+  }
+
+  .btn-primary::after {
+    content: '→';
+    transition: transform 0.3s ease;
+  }
+
+  .btn-primary:hover::after {
+    transform: translateX(4px);
+  }
+
+  .btn-secondary {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+    text-decoration: none;
+    border-bottom: 1px solid var(--fg-mute);
+    padding-bottom: 0.25rem;
+    transition: all 0.3s ease;
+  }
+
+  .btn-secondary:hover {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Decorative element */
+  .hero-decoration {
+    position: absolute;
+    right: 2rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--fg-mute);
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 900px) {
+    .hero-decoration {
+      display: none;
+    }
+  }
+
+  /* Section base */
+  section {
+    padding: 8rem 0;
+    border-top: 1px solid var(--line);
+    position: relative;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+    margin-bottom: 3rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .section-label::before {
+    content: '';
+    width: 2rem;
+    height: 1px;
+    background: var(--fg-mute);
+  }
+
+  .section-number {
+    color: var(--accent);
+  }
+
+  /* About */
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 5rem;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .about-grid {
+      grid-template-columns: 1fr;
+      gap: 3rem;
+    }
+  }
+
+  .about-heading {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(2rem, 4vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  .about-heading em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .about-text {
+    font-size: 1.125rem;
+    line-height: 1.7;
+    color: var(--fg);
+  }
+
+  .about-text p {
+    margin-bottom: 1.5rem;
+  }
+
+  .about-text p:last-child {
+    margin-bottom: 0;
+  }
+
+  .about-text strong {
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* What I do */
+  .work-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+
+  @media (max-width: 700px) {
+    .work-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .work-item {
+    padding: 3rem 2.5rem;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    transition: background 0.3s ease;
+    position: relative;
+  }
+
+  .work-item:hover {
+    background: var(--bg-soft);
+  }
+
+  .work-num {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    color: var(--fg-mute);
+    margin-bottom: 1.5rem;
+  }
+
+  .work-item h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 1.625rem;
+    line-height: 1.2;
+    margin-bottom: 1rem;
+    letter-spacing: -0.01em;
+  }
+
+  .work-item p {
+    color: var(--fg-dim);
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+
+  .work-item .tags {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .work-item .tag {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-mute);
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--line);
+  }
+
+  /* CTA / Closing */
+  .cta {
+    padding: 10rem 0;
+    text-align: left;
+  }
+
+  .cta-heading {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(2.25rem, 6vw, 4.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    max-width: 22ch;
+    margin-bottom: 3.5rem;
+  }
+
+  .cta-heading .underline {
+    background-image: linear-gradient(transparent 70%, var(--accent) 70%, var(--accent) 92%, transparent 92%);
+    padding: 0 0.1em;
+  }
+
+  .cta-actions {
+    display: flex;
+    gap: 2rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  /* Footer */
+  footer {
+    padding: 3rem 0;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--fg-mute);
+  }
+
+  footer .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Reveal on scroll */
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Selection */
+  ::selection {
+    background: var(--accent);
+    color: var(--bg);
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">DS · 2026</div>
+    <ul class="nav-links">
+      <li><a href="#sobre">Sobre mí</a></li>
+      <li><a href="#hago">Qué hago</a></li>
+      <li><a href="#contacto">Contacto</a></li>
+    </ul>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- HERO -->
+  <section class="hero" id="hero">
+    <div>
+      <div class="hero-meta">David Sáez Santos · Almansa, Albacete</div>
+      <h1>Edito vídeo.<br/>Vengo del <em>gaming</em> desde dentro.</h1>
+      <p class="subtitle">Editor audiovisual con base técnica reglada y cultura nativa del medio. Vídeo corto para marcas y creadores.</p>
+      <div class="hero-actions">
+        <a href="#hago" class="btn-primary">Ver lo que hago</a>
+        <a href="#contacto" class="btn-secondary">Habla conmigo</a>
+      </div>
+    </div>
+    <div class="hero-decoration">Editor · 2026</div>
+  </section>
+
+  <!-- SOBRE MÍ -->
+  <section id="sobre">
+    <div class="section-label"><span class="section-number">01</span> Sobre mí</div>
+    <div class="about-grid reveal">
+      <h2 class="about-heading">Técnico audiovisual de <em>formación</em>, editor de oficio.</h2>
+      <div class="about-text">
+        <p>Soy técnico audiovisual de formación. Hice <strong>FP de Imagen y Sonido</strong> y luego <strong>Grado Superior de Sonido</strong>, porque me interesaba el oficio desde el principio, no como salida profesional improvisada.</p>
+        <p>Ahora trabajo como editor de vídeo en una agencia de marketing, produciendo contenido para redes sociales para varios clientes a la vez. Vídeo corto, estáticos, reels, stories. Multicliente, ritmo de agencia.</p>
+        <p>Vengo del gaming desde dentro. He sido streamer en Twitch durante años y he editado mi propio contenido. Esa parte no aparece en mi CV pero <strong>define cómo monto</strong>: conozco los códigos, los formatos y las comunidades del medio. Mi siguiente paso: entrar como editor en una agencia o estudio del sector gaming, esports o entretenimiento digital, en remoto.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUÉ HAGO -->
+  <section id="hago">
+    <div class="section-label"><span class="section-number">02</span> Qué hago</div>
+    <div class="work-grid reveal">
+
+      <div class="work-item">
+        <div class="work-num">→ 01</div>
+        <h3>Edición de vídeo corto para redes</h3>
+        <p>Reels, TikToks, Shorts. Lo que vive en feeds y dura segundos. El foco está en el ritmo de corte y en el primer segundo de la pieza.</p>
+        <div class="tags">
+          <span class="tag">Premiere</span>
+          <span class="tag">DaVinci Resolve</span>
+        </div>
+      </div>
+
+      <div class="work-item">
+        <div class="work-num">→ 02</div>
+        <h3>Contenido audiovisual multicliente</h3>
+        <p>Más de un año produciendo en agencia para clientes de sectores muy distintos. Cada marca tiene su tono y su público; la edición se adapta a eso.</p>
+        <div class="tags">
+          <span class="tag">Reels</span>
+          <span class="tag">Estáticos</span>
+          <span class="tag">Stories</span>
+        </div>
+      </div>
+
+      <div class="work-item">
+        <div class="work-num">→ 03</div>
+        <h3>Stack técnico completo</h3>
+        <p>Premiere Pro, DaVinci Resolve, Photoshop, Filmora, Canva. Integración activa de ChatGPT en el workflow y exploración de herramientas generativas para vídeo, voz y música.</p>
+        <div class="tags">
+          <span class="tag">Runway</span>
+          <span class="tag">ElevenLabs</span>
+          <span class="tag">Suno</span>
+        </div>
+      </div>
+
+      <div class="work-item">
+        <div class="work-num">→ 04</div>
+        <h3>Conocimiento nativo del sector gaming</h3>
+        <p>Años editando contenido propio en Twitch. Conozco las jergas, los formatos virales, las comunidades, los tempos cómicos. No es un sector que me interese desde fuera.</p>
+        <div class="tags">
+          <span class="tag">Gaming</span>
+          <span class="tag">Esports</span>
+          <span class="tag">Streaming</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- CIERRE / CTA -->
+  <section class="cta" id="contacto">
+    <div class="section-label"><span class="section-number">03</span> Hablemos</div>
+    <h2 class="cta-heading reveal">Si buscas editor de vídeo para tu <span class="underline">agencia, estudio o canal</span>, hablemos.</h2>
+    <div class="cta-actions reveal">
+      <a href="mailto:davidsaez@example.com" class="btn-primary">Escríbeme</a>
+      <a href="https://www.linkedin.com/in/david-s%C3%A1ez-santos/" target="_blank" rel="noopener" class="btn-secondary">Ver mi LinkedIn</a>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-inner">
+      <div>© 2026 David Sáez Santos</div>
+      <div>Editor de vídeo · Almansa</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Reveal on scroll
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.15 });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+
+</body>
+</html>
